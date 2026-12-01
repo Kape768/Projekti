@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NHL-pelaajien uran pisteet – Suurempi vai pienempi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Perusasetukset ja nollaus */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: linear-gradient(180deg, #0b4858 0%, #165e6c 55%, #376661 85%, #625d49 100%);
+            color: #ffffff;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Yläpalkki */
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .game-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+        }
+
+        /* Pinkki paluupainike (#d66885) */
+        .back-btn {
+            background-color: #d66885;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s ease, background-color 0.2s ease;
+            pointer-events: auto;
+        }
+
+        .back-btn:hover {
+            background-color: #e37995;
+            transform: translateY(-1px);
+        }
+
+        .back-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Jaettu pelinäkymä */
+        .game-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .panel {
+            flex: 1;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px 30px;
+            overflow: hidden;
+        }
+
+        /* Taustalla himmennetty pelaajan kuva / lippu + teeman mukainen liukuväri */
+        .panel-bg-flag {
+            position: absolute;
+            inset: -15%;
+            width: 130%;
+            height: 130%;
+            object-fit: cover;
+            object-position: center 20%;
+            filter: blur(2px) brightness(0.45) saturate(1.15);
+            opacity: 0.42;
+            z-index: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(11, 72, 88, 0.72) 0%,
+                rgba(22, 94, 108, 0.65) 55%,
+                rgba(55, 102, 97, 0.78) 85%,
+                rgba(98, 93, 73, 0.88) 100%
+            );
+            z-index: 1;
+        }
+
+        .panel-left {
+            border-right: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .panel-content {
+            position: relative;
+            z-index: 2;
+            max-width: 500px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Pelaajan kasvokuva */
+        .player-portrait {
+            width: 124px;
+            height: 92px;
+            border-radius: 12px;
+            object-fit: cover;
+            object-position: top center;
+            margin-bottom: 10px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background: linear-gradient(135deg, #135363 0%, #0b3944 100%);
+        }
+
+        /* Maan lippu */
+        .flag-badge {
+            width: 84px;
+            height: 56px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .country-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: rgba(255, 255, 255, 0.78);
+            margin-bottom: 6px;
+        }
+
+        .country-name {
+            font-size: clamp(1.85rem, 3.3vw, 3.1rem);
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+        }
+
+        .subtitle-text {
+            font-size: 1rem;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.92);
+            margin-bottom: 10px;
+        }
+
+        .area-value {
+            font-size: clamp(2.3rem, 4vw, 3.6rem);
+            font-weight: 800;
+            color: #f7e06d;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+            margin: 6px 0;
+            letter-spacing: -0.5px;
+        }
+
+        .unit-text {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.88);
+        }
+
+        /* Suurempi / Pienempi -painikkeet (#d66885) */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 12px 0 16px;
+            width: 220px;
+        }
+
+        .guess-btn {
+            background-color: #d66885;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 13px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+            transition: all 0.18s ease;
+        }
+
+        .guess-btn:hover:not(:disabled) {
+            background-color: #e37995;
+            border-color: #ffffff;
+            transform: scale(1.04);
+            box-shadow: 0 8px 22px rgba(214, 104, 133, 0.45);
+        }
+
+        .guess-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .guess-btn:disabled {
+            opacity: 0.65;
+            cursor: default;
+        }
+
+        .arrow-icon {
+            font-size: 0.8rem;
+        }
+
+        .comparison-caption {
+            font-size: 0.92rem;
+            color: rgba(255, 255, 255, 0.92);
+            max-width: 360px;
+            line-height: 1.4;
+        }
+
+        /* Keskellä oleva VS-ympyrä */
+        .vs-badge {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background-color: #d66885;
+            color: #161616;
+            font-size: 1.35rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+            transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
+        }
+
+        .vs-badge.correct {
+            background-color: #2ecc71;
+            color: #ffffff;
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        .vs-badge.wrong {
+            background-color: #e74c3c;
+            color: #ffffff;
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        /* Alareunan pistelaskurit */
+        .bottom-hud {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 25;
+            pointer-events: none;
+            font-size: 1.05rem;
+            font-weight: 700;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+        }
+
+        .revealed-box {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            margin: 6px 0;
+        }
+
+        .revealed-box.visible {
+            display: flex;
+        }
+
+        /* Game Over -näkymä */
+        .gameover-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 52, 64, 0.9);
+            backdrop-filter: blur(8px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            animation: fadeIn 0.35s ease forwards;
+        }
+
+        .gameover-overlay.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .gameover-card {
+            background: linear-gradient(160deg, #135363 0%, #0d3a46 100%);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 40px 36px;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .gameover-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #d66885;
+            margin-bottom: 10px;
+        }
+
+        .gameover-fact {
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .score-summary {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 28px;
+        }
+
+        .score-stat span {
+            display: block;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.75);
+            margin-bottom: 4px;
+        }
+
+        .score-stat strong {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #f7e06d;
+        }
+
+        .gameover-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .play-again-btn {
+            background-color: #d66885;
+            color: #ffffff;
+            border: none;
+            border-radius: 50px;
+            padding: 14px 28px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+            transition: transform 0.15s ease, background-color 0.2s ease;
+        }
+
+        .play-again-btn:hover {
+            background-color: #e37995;
+            transform: scale(1.03);
+        }
+
+        .menu-link-btn {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 50px;
+            padding: 12px 24px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .menu-link-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+
+        /* Responsiivisuus mobiililaitteille */
+        @media (max-width: 768px) {
+            .game-container {
+                flex-direction: column;
+            }
+            .panel-left {
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+            }
+            .panel {
+                padding: 20px 16px;
+            }
+            .player-portrait {
+                width: 88px;
+                height: 66px;
+                margin-bottom: 6px;
+            }
+            .flag-badge {
+                width: 56px;
+                height: 38px;
+                margin-bottom: 6px;
+            }
+            .country-name {
+                font-size: 1.55rem;
+                margin-bottom: 4px;
+            }
+            .area-value {
+                font-size: 1.85rem;
+            }
+            .controls {
+                flex-direction: row;
+                width: auto;
+                gap: 10px;
+            }
+            .guess-btn {
+                padding: 10px 18px;
+                font-size: 0.9rem;
+            }
+            .vs-badge {
+                width: 52px;
+                height: 52px;
+                font-size: 1.05rem;
+            }
+            .top-bar {
+                padding: 12px 16px;
+            }
+            .game-title {
+                font-size: 0.95rem;
+            }
+            .back-btn {
+                padding: 7px 12px;
+                font-size: 0.78rem;
+            }
+            .bottom-hud {
+                padding: 10px 16px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Yläpalkki -->
+    <header class="top-bar">
+        <div class="game-title">Suurempi vai pienempi – NHL-pelaajien uran pisteet</div>
+        <a href="lower-higher.html" class="back-btn">← Takaisin etusivulle</a>
+    </header>
+
+    <!-- Pelialue -->
+    <main class="game-container">
+        <!-- Vasen pelaaja -->
+        <section class="panel panel-left" id="left-panel">
+            <img id="left-bg-flag" class="panel-bg-flag" src="" alt="">
+            <div class="panel-content">
+                <img id="left-portrait" class="player-portrait" src="" alt="Pelaajan kuva">
+                <img id="left-flag" class="flag-badge" src="" alt="Lippu">
+                <div class="country-label" id="left-country">Suomi</div>
+                <h1 class="country-name" id="left-name">Teemu Selänne</h1>
+                <p class="subtitle-text">uran pisteet NHL:ssä ovat</p>
+                <div class="area-value" id="left-area">1 457</div>
+                <p class="unit-text">pistettä</p>
+            </div>
+        </section>
+
+        <!-- Keskellä VS-ympyrä -->
+        <div class="vs-badge" id="vs-badge">VS</div>
+
+        <!-- Oikea pelaaja -->
+        <section class="panel panel-right" id="right-panel">
+            <img id="right-bg-flag" class="panel-bg-flag" src="" alt="">
+            <div class="panel-content">
+                <img id="right-portrait" class="player-portrait" src="" alt="Pelaajan kuva">
+                <img id="right-flag" class="flag-badge" src="" alt="Lippu">
+                <div class="country-label" id="right-country">Kanada</div>
+                <h2 class="country-name" id="right-name">Wayne Gretzky</h2>
+                <p class="subtitle-text">uran pisteet NHL:ssä ovat</p>
+
+                <!-- Arvauspainikkeet -->
+                <div class="controls" id="controls-box">
+                    <button class="guess-btn" id="btn-higher" onclick="makeGuess('higher')">
+                        Suurempi <span class="arrow-icon">▲</span>
+                    </button>
+                    <button class="guess-btn" id="btn-lower" onclick="makeGuess('lower')">
+                        Pienempi <span class="arrow-icon">▼</span>
+                    </button>
+                </div>
+
+                <!-- Paljastettu pistemäärä -->
+                <div class="revealed-box" id="revealed-box">
+                    <div class="area-value" id="right-area">0</div>
+                    <p class="unit-text">pistettä</p>
+                </div>
+
+                <p class="comparison-caption" id="comparison-caption">
+                    kuin pelaajalla Teemu Selänne
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Alareunan pistenäyttö -->
+    <footer class="bottom-hud">
+        <div id="high-score-display">Ennätys: 0</div>
+        <div id="score-display">Pisteet: 0</div>
+    </footer>
+
+    <!-- Game Over -ikkuna -->
+    <div class="gameover-overlay" id="gameover-overlay">
+        <div class="gameover-card">
+            <h2 class="gameover-title">Väärä arvaus!</h2>
+            <p class="gameover-fact" id="gameover-fact"></p>
+            <div class="score-summary">
+                <div class="score-stat">
+                    <span>Pisteet</span>
+                    <strong id="final-score">0</strong>
+                </div>
+                <div class="score-stat">
+                    <span>Ennätys</span>
+                    <strong id="final-highscore">0</strong>
+                </div>
+            </div>
+            <div class="gameover-actions">
+                <button class="play-again-btn" onclick="startNewGame()">Pelaa uudelleen</button>
+                <a href="lower-higher.html" class="menu-link-btn">← Takaisin pelikategorioihin</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Yli 115 NHL-legendaa ja nykypelaajaa uran runkosarjapisteineen
+        const players = [
+            // Kaikkien aikojen legendat & Top-pistemiehet
+            { name: "Wayne Gretzky", country: "Kanada", code: "ca", pts: 2857, img: "https://assets.nhle.com/mugs/nhl/latest/8447400.png" },
+            { name: "Jaromír Jágr", country: "Tšekki", code: "cz", pts: 1921, img: "https://assets.nhle.com/mugs/nhl/latest/8448208.png" },
+            { name: "Mark Messier", country: "Kanada", code: "ca", pts: 1887, img: "https://assets.nhle.com/mugs/nhl/latest/8449573.png" },
+            { name: "Gordie Howe", country: "Kanada", code: "ca", pts: 1850, img: "https://assets.nhle.com/mugs/nhl/latest/8448009.png" },
+            { name: "Ron Francis", country: "Kanada", code: "ca", pts: 1798, img: "https://assets.nhle.com/mugs/nhl/latest/8446886.png" },
+            { name: "Marcel Dionne", country: "Kanada", code: "ca", pts: 1771, img: "https://assets.nhle.com/mugs/nhl/latest/8446422.png" },
+            { name: "Steve Yzerman", country: "Kanada", code: "ca", pts: 1755, img: "https://assets.nhle.com/mugs/nhl/latest/8452621.png" },
+            { name: "Mario Lemieux", country: "Kanada", code: "ca", pts: 1723, img: "https://assets.nhle.com/mugs/nhl/latest/8448782.png" },
+            { name: "Sidney Crosby", country: "Kanada", code: "ca", pts: 1724, img: "https://assets.nhle.com/mugs/nhl/latest/8471675.png" },
+            { name: "Alex Ovechkin", country: "Venäjä", code: "ru", pts: 1658, img: "https://assets.nhle.com/mugs/nhl/latest/8471214.png" },
+            { name: "Joe Sakic", country: "Kanada", code: "ca", pts: 1641, img: "https://assets.nhle.com/mugs/nhl/latest/8451101.png" },
+            { name: "Phil Esposito", country: "Kanada", code: "ca", pts: 1590, img: "https://assets.nhle.com/mugs/nhl/latest/8446722.png" },
+            { name: "Ray Bourque", country: "Kanada", code: "ca", pts: 1579, img: "https://assets.nhle.com/mugs/nhl/latest/8445621.png" },
+            { name: "Joe Thornton", country: "Kanada", code: "ca", pts: 1539, img: "https://assets.nhle.com/mugs/nhl/latest/8466138.png" },
+            { name: "Mark Recchi", country: "Kanada", code: "ca", pts: 1533, img: "https://assets.nhle.com/mugs/nhl/latest/8450725.png" },
+            { name: "Paul Coffey", country: "Kanada", code: "ca", pts: 1531, img: "https://assets.nhle.com/mugs/nhl/latest/8446126.png" },
+            { name: "Stan Mikita", country: "Kanada", code: "ca", pts: 1467, img: "https://assets.nhle.com/mugs/nhl/latest/8449645.png" },
+            { name: "Teemu Selänne", country: "Suomi", code: "fi", pts: 1457, img: "https://assets.nhle.com/mugs/nhl/latest/8457981.png" },
+            { name: "Bryan Trottier", country: "Kanada", code: "ca", pts: 1425, img: "https://assets.nhle.com/mugs/nhl/latest/8451982.png" },
+            { name: "Adam Oates", country: "Kanada", code: "ca", pts: 1420, img: "https://assets.nhle.com/mugs/nhl/latest/8450070.png" },
+            { name: "Doug Gilmour", country: "Kanada", code: "ca", pts: 1414, img: "https://assets.nhle.com/mugs/nhl/latest/8447218.png" },
+            { name: "Dale Hawerchuk", country: "Kanada", code: "ca", pts: 1409, img: "https://assets.nhle.com/mugs/nhl/latest/8447685.png" },
+            { name: "Jari Kurri", country: "Suomi", code: "fi", pts: 1398, img: "https://assets.nhle.com/mugs/nhl/latest/8448573.png" },
+            { name: "Luc Robitaille", country: "Kanada", code: "ca", pts: 1394, img: "https://assets.nhle.com/mugs/nhl/latest/8450908.png" },
+            { name: "Brett Hull", country: "Yhdysvallat", code: "us", pts: 1391, img: "https://assets.nhle.com/mugs/nhl/latest/8448091.png" },
+            { name: "Evgeni Malkin", country: "Venäjä", code: "ru", pts: 1384, img: "https://assets.nhle.com/mugs/nhl/latest/8471215.png" },
+            { name: "Mike Modano", country: "Yhdysvallat", code: "us", pts: 1374, img: "https://assets.nhle.com/mugs/nhl/latest/8449689.png" },
+            { name: "Patrick Kane", country: "Yhdysvallat", code: "us", pts: 1368, img: "https://assets.nhle.com/mugs/nhl/latest/8474141.png" },
+            { name: "Johnny Bucyk", country: "Kanada", code: "ca", pts: 1369, img: "https://assets.nhle.com/mugs/nhl/latest/8445733.png" },
+            { name: "Brendan Shanahan", country: "Kanada", code: "ca", pts: 1354, img: "https://assets.nhle.com/mugs/nhl/latest/8451292.png" },
+            { name: "Guy Lafleur", country: "Kanada", code: "ca", pts: 1353, img: "https://assets.nhle.com/mugs/nhl/latest/8448624.png" },
+            { name: "Mats Sundin", country: "Ruotsi", code: "se", pts: 1349, img: "https://assets.nhle.com/mugs/nhl/latest/8451774.png" },
+            { name: "Denis Savard", country: "Kanada", code: "ca", pts: 1338, img: "https://assets.nhle.com/mugs/nhl/latest/8451162.png" },
+            { name: "Mike Gartner", country: "Kanada", code: "ca", pts: 1335, img: "https://assets.nhle.com/mugs/nhl/latest/8447118.png" },
+            { name: "Pierre Turgeon", country: "Kanada", code: "ca", pts: 1327, img: "https://assets.nhle.com/mugs/nhl/latest/8452010.png" },
+            { name: "Gilbert Perreault", country: "Kanada", code: "ca", pts: 1326, img: "https://assets.nhle.com/mugs/nhl/latest/8450304.png" },
+            { name: "Anze Kopitar", country: "Slovenia", code: "si", pts: 1308, img: "https://assets.nhle.com/mugs/nhl/latest/8471685.png" },
+            { name: "Jarome Iginla", country: "Kanada", code: "ca", pts: 1300, img: "https://assets.nhle.com/mugs/nhl/latest/8462042.png" },
+            { name: "Al MacInnis", country: "Kanada", code: "ca", pts: 1274, img: "https://assets.nhle.com/mugs/nhl/latest/8449037.png" },
+            { name: "Steven Stamkos", country: "Kanada", code: "ca", pts: 1255, img: "https://assets.nhle.com/mugs/nhl/latest/8474564.png" },
+            { name: "Phil Housley", country: "Yhdysvallat", code: "us", pts: 1232, img: "https://assets.nhle.com/mugs/nhl/latest/8447999.png" },
+            { name: "Peter Stastny", country: "Slovakia", code: "sk", pts: 1239, img: "https://assets.nhle.com/mugs/nhl/latest/8451668.png" },
+            { name: "Jean Béliveau", country: "Kanada", code: "ca", pts: 1219, img: "https://assets.nhle.com/mugs/nhl/latest/8445379.png" },
+            { name: "Larry Murphy", country: "Kanada", code: "ca", pts: 1217, img: "https://assets.nhle.com/mugs/nhl/latest/8449816.png" },
+            { name: "Jeremy Roenick", country: "Yhdysvallat", code: "us", pts: 1216, img: "https://assets.nhle.com/mugs/nhl/latest/8450918.png" },
+            { name: "Bernie Nicholls", country: "Kanada", code: "ca", pts: 1209, img: "https://assets.nhle.com/mugs/nhl/latest/8449956.png" },
+            { name: "Vincent Damphousse", country: "Kanada", code: "ca", pts: 1205, img: "https://assets.nhle.com/mugs/nhl/latest/8446308.png" },
+            { name: "Dino Ciccarelli", country: "Kanada", code: "ca", pts: 1200, img: "https://assets.nhle.com/mugs/nhl/latest/8446061.png" },
+            { name: "Rod Brind'Amour", country: "Kanada", code: "ca", pts: 1184, img: "https://assets.nhle.com/mugs/nhl/latest/8445669.png" },
+            { name: "Sergei Fedorov", country: "Venäjä", code: "ru", pts: 1179, img: "https://assets.nhle.com/mugs/nhl/latest/8456224.png" },
+            { name: "Bobby Hull", country: "Kanada", code: "ca", pts: 1170, img: "https://assets.nhle.com/mugs/nhl/latest/8448085.png" },
+            { name: "Daniel Alfredsson", country: "Ruotsi", code: "se", pts: 1157, img: "https://assets.nhle.com/mugs/nhl/latest/8460621.png" },
+            { name: "Connor McDavid", country: "Kanada", code: "ca", pts: 1150, img: "https://assets.nhle.com/mugs/nhl/latest/8478402.png" },
+            { name: "Nicklas Lidström", country: "Ruotsi", code: "se", pts: 1142, img: "https://assets.nhle.com/mugs/nhl/latest/8457063.png" },
+            { name: "Marian Hossa", country: "Slovakia", code: "sk", pts: 1134, img: "https://assets.nhle.com/mugs/nhl/latest/8466148.png" },
+            { name: "Claude Giroux", country: "Kanada", code: "ca", pts: 1132, img: "https://assets.nhle.com/mugs/nhl/latest/8473512.png" },
+            { name: "John Tavares", country: "Kanada", code: "ca", pts: 1126, img: "https://assets.nhle.com/mugs/nhl/latest/8475166.png" },
+            { name: "Joe Nieuwendyk", country: "Kanada", code: "ca", pts: 1126, img: "https://assets.nhle.com/mugs/nhl/latest/8449970.png" },
+            { name: "Patrick Marleau", country: "Kanada", code: "ca", pts: 1197, img: "https://assets.nhle.com/mugs/nhl/latest/8466139.png" },
+            { name: "Eric Staal", country: "Kanada", code: "ca", pts: 1063, img: "https://assets.nhle.com/mugs/nhl/latest/8470595.png" },
+            { name: "Keith Tkachuk", country: "Yhdysvallat", code: "us", pts: 1065, img: "https://assets.nhle.com/mugs/nhl/latest/8458246.png" },
+            { name: "Henrik Sedin", country: "Ruotsi", code: "se", pts: 1070, img: "https://assets.nhle.com/mugs/nhl/latest/8467876.png" },
+            { name: "Daniel Sedin", country: "Ruotsi", code: "se", pts: 1041, img: "https://assets.nhle.com/mugs/nhl/latest/8467875.png" },
+            { name: "Nicklas Bäckström", country: "Ruotsi", code: "se", pts: 1033, img: "https://assets.nhle.com/mugs/nhl/latest/8473563.png" },
+            { name: "Martin St. Louis", country: "Kanada", code: "ca", pts: 1033, img: "https://assets.nhle.com/mugs/nhl/latest/8466378.png" },
+            { name: "Alexander Mogilny", country: "Venäjä", code: "ru", pts: 1032, img: "https://assets.nhle.com/mugs/nhl/latest/8457415.png" },
+            { name: "Joe Pavelski", country: "Yhdysvallat", code: "us", pts: 1068, img: "https://assets.nhle.com/mugs/nhl/latest/8470794.png" },
+            { name: "Patrik Eliáš", country: "Tšekki", code: "cz", pts: 1025, img: "https://assets.nhle.com/mugs/nhl/latest/8460542.png" },
+            { name: "Brian Leetch", country: "Yhdysvallat", code: "us", pts: 1028, img: "https://assets.nhle.com/mugs/nhl/latest/8448753.png" },
+            { name: "Nikita Kucherov", country: "Venäjä", code: "ru", pts: 1022, img: "https://assets.nhle.com/mugs/nhl/latest/8476453.png" },
+            { name: "Nathan MacKinnon", country: "Kanada", code: "ca", pts: 1020, img: "https://assets.nhle.com/mugs/nhl/latest/8477492.png" },
+            { name: "Phil Kessel", country: "Yhdysvallat", code: "us", pts: 992, img: "https://assets.nhle.com/mugs/nhl/latest/8473548.png" },
+            { name: "Paul Kariya", country: "Kanada", code: "ca", pts: 989, img: "https://assets.nhle.com/mugs/nhl/latest/8459424.png" },
+            { name: "Brad Marchand", country: "Kanada", code: "ca", pts: 985, img: "https://assets.nhle.com/mugs/nhl/latest/8473419.png" },
+            { name: "Leon Draisaitl", country: "Saksa", code: "de", pts: 980, img: "https://assets.nhle.com/mugs/nhl/latest/8477934.png" },
+            { name: "Henrik Zetterberg", country: "Ruotsi", code: "se", pts: 960, img: "https://assets.nhle.com/mugs/nhl/latest/8468083.png" },
+            { name: "Ryan Getzlaf", country: "Kanada", code: "ca", pts: 1019, img: "https://assets.nhle.com/mugs/nhl/latest/8470612.png" },
+            { name: "Patrice Bergeron", country: "Kanada", code: "ca", pts: 1040, img: "https://assets.nhle.com/mugs/nhl/latest/8470638.png" },
+            { name: "Vincent Lecavalier", country: "Kanada", code: "ca", pts: 949, img: "https://assets.nhle.com/mugs/nhl/latest/8467329.png" },
+            { name: "Chris Chelios", country: "Yhdysvallat", code: "us", pts: 948, img: "https://assets.nhle.com/mugs/nhl/latest/8446053.png" },
+            { name: "Jamie Benn", country: "Kanada", code: "ca", pts: 945, img: "https://assets.nhle.com/mugs/nhl/latest/8473994.png" },
+            { name: "Blake Wheeler", country: "Yhdysvallat", code: "us", pts: 943, img: "https://assets.nhle.com/mugs/nhl/latest/8471218.png" },
+            { name: "Corey Perry", country: "Kanada", code: "ca", pts: 935, img: "https://assets.nhle.com/mugs/nhl/latest/8470621.png" },
+            { name: "Pavel Datsyuk", country: "Venäjä", code: "ru", pts: 918, img: "https://assets.nhle.com/mugs/nhl/latest/8467514.png" },
+            { name: "Bobby Orr", country: "Kanada", code: "ca", pts: 915, img: "https://assets.nhle.com/mugs/nhl/latest/8450070.png" },
+            { name: "Scott Stevens", country: "Kanada", code: "ca", pts: 908, img: "https://assets.nhle.com/mugs/nhl/latest/8451691.png" },
+            { name: "Brent Burns", country: "Kanada", code: "ca", pts: 905, img: "https://assets.nhle.com/mugs/nhl/latest/8470613.png" },
+            { name: "Artemi Panarin", country: "Venäjä", code: "ru", pts: 902, img: "https://assets.nhle.com/mugs/nhl/latest/8478550.png" },
+            { name: "Peter Forsberg", country: "Ruotsi", code: "se", pts: 885, img: "https://assets.nhle.com/mugs/nhl/latest/8458520.png" },
+            { name: "Jonathan Toews", country: "Kanada", code: "ca", pts: 883, img: "https://assets.nhle.com/mugs/nhl/latest/8473604.png" },
+            { name: "Erik Karlsson", country: "Ruotsi", code: "se", pts: 878, img: "https://assets.nhle.com/mugs/nhl/latest/8474578.png" },
+            { name: "Ilya Kovalchuk", country: "Venäjä", code: "ru", pts: 876, img: "https://assets.nhle.com/mugs/nhl/latest/8469454.png" },
+            { name: "David Pastrňák", country: "Tšekki", code: "cz", pts: 855, img: "https://assets.nhle.com/mugs/nhl/latest/8477956.png" },
+            { name: "Saku Koivu", country: "Suomi", code: "fi", pts: 832, img: "https://assets.nhle.com/mugs/nhl/latest/8459442.png" },
+            { name: "Tyler Seguin", country: "Kanada", code: "ca", pts: 825, img: "https://assets.nhle.com/mugs/nhl/latest/8475794.png" },
+            { name: "Marián Gáborík", country: "Slovakia", code: "sk", pts: 815, img: "https://assets.nhle.com/mugs/nhl/latest/8468483.png" },
+            { name: "Jakub Voráček", country: "Tšekki", code: "cz", pts: 806, img: "https://assets.nhle.com/mugs/nhl/latest/8474161.png" },
+            { name: "Mark Scheifele", country: "Kanada", code: "ca", pts: 805, img: "https://assets.nhle.com/mugs/nhl/latest/8476460.png" },
+            { name: "Aleksander Barkov", country: "Suomi", code: "fi", pts: 795, img: "https://assets.nhle.com/mugs/nhl/latest/8477493.png" },
+            { name: "Victor Hedman", country: "Ruotsi", code: "se", pts: 792, img: "https://assets.nhle.com/mugs/nhl/latest/8475167.png" },
+            { name: "David Krejčí", country: "Tšekki", code: "cz", pts: 786, img: "https://assets.nhle.com/mugs/nhl/latest/8471276.png" },
+            { name: "Pavel Bure", country: "Venäjä", code: "ru", pts: 779, img: "https://assets.nhle.com/mugs/nhl/latest/8455738.png" },
+            { name: "Auston Matthews", country: "Yhdysvallat", code: "us", pts: 765, img: "https://assets.nhle.com/mugs/nhl/latest/8479318.png" },
+            { name: "Olli Jokinen", country: "Suomi", code: "fi", pts: 750, img: "https://assets.nhle.com/mugs/nhl/latest/8466140.png" },
+            { name: "Johnny Gaudreau", country: "Yhdysvallat", code: "us", pts: 743, img: "https://assets.nhle.com/mugs/nhl/latest/8476346.png" },
+            { name: "Mitch Marner", country: "Kanada", code: "ca", pts: 740, img: "https://assets.nhle.com/mugs/nhl/latest/8478483.png" },
+            { name: "Mikko Rantanen", country: "Suomi", code: "fi", pts: 735, img: "https://assets.nhle.com/mugs/nhl/latest/8478420.png" },
+            { name: "Roman Josi", country: "Sveitsi", code: "ch", pts: 728, img: "https://assets.nhle.com/mugs/nhl/latest/8474600.png" },
+            { name: "Mikko Koivu", country: "Suomi", code: "fi", pts: 711, img: "https://assets.nhle.com/mugs/nhl/latest/8469459.png" },
+            { name: "Drew Doughty", country: "Kanada", code: "ca", pts: 695, img: "https://assets.nhle.com/mugs/nhl/latest/8474563.png" },
+            { name: "Zdeno Chára", country: "Slovakia", code: "sk", pts: 680, img: "https://assets.nhle.com/mugs/nhl/latest/8465009.png" },
+            { name: "Sebastian Aho", country: "Suomi", code: "fi", pts: 665, img: "https://assets.nhle.com/mugs/nhl/latest/8478427.png" },
+            { name: "Matthew Tkachuk", country: "Yhdysvallat", code: "us", pts: 655, img: "https://assets.nhle.com/mugs/nhl/latest/8479314.png" },
+            { name: "Teppo Numminen", country: "Suomi", code: "fi", pts: 637, img: "https://assets.nhle.com/mugs/nhl/latest/8450036.png" },
+            { name: "Esa Tikkanen", country: "Suomi", code: "fi", pts: 630, img: "https://assets.nhle.com/mugs/nhl/latest/8451936.png" },
+            { name: "Mikael Granlund", country: "Suomi", code: "fi", pts: 615, img: "https://assets.nhle.com/mugs/nhl/latest/8475798.png" },
+            { name: "William Nylander", country: "Ruotsi", code: "se", pts: 610, img: "https://assets.nhle.com/mugs/nhl/latest/8477939.png" },
+            { name: "Jack Eichel", country: "Yhdysvallat", code: "us", pts: 605, img: "https://assets.nhle.com/mugs/nhl/latest/8478403.png" },
+            { name: "Kyle Connor", country: "Yhdysvallat", code: "us", pts: 585, img: "https://assets.nhle.com/mugs/nhl/latest/8478398.png" },
+            { name: "Kimmo Timonen", country: "Suomi", code: "fi", pts: 571, img: "https://assets.nhle.com/mugs/nhl/latest/8459670.png" },
+            { name: "Teuvo Teräväinen", country: "Suomi", code: "fi", pts: 535, img: "https://assets.nhle.com/mugs/nhl/latest/8476882.png" },
+            { name: "Elias Pettersson", country: "Ruotsi", code: "se", pts: 495, img: "https://assets.nhle.com/mugs/nhl/latest/8480012.png" },
+            { name: "Cale Makar", country: "Kanada", code: "ca", pts: 455, img: "https://assets.nhle.com/mugs/nhl/latest/8480069.png" },
+            { name: "Patrik Laine", country: "Suomi", code: "fi", pts: 425, img: "https://assets.nhle.com/mugs/nhl/latest/8479339.png" },
+            { name: "Quinn Hughes", country: "Yhdysvallat", code: "us", pts: 415, img: "https://assets.nhle.com/mugs/nhl/latest/8480800.png" },
+            { name: "Kirill Kaprizov", country: "Venäjä", code: "ru", pts: 405, img: "https://assets.nhle.com/mugs/nhl/latest/8478864.png" },
+            { name: "Roope Hintz", country: "Suomi", code: "fi", pts: 390, img: "https://assets.nhle.com/mugs/nhl/latest/8478449.png" },
+            { name: "Jack Hughes", country: "Yhdysvallat", code: "us", pts: 375, img: "https://assets.nhle.com/mugs/nhl/latest/8481559.png" },
+            { name: "Miro Heiskanen", country: "Suomi", code: "fi", pts: 325, img: "https://assets.nhle.com/mugs/nhl/latest/8480036.png" },
+            { name: "Connor Bedard", country: "Kanada", code: "ca", pts: 155, img: "https://assets.nhle.com/mugs/nhl/latest/8484144.png" }
+        ];
+
+        let deck = [];
+        let leftPlayer = null;
+        let rightPlayer = null;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('nhlPisteetHighScore') || '0', 10);
+        let isAnimating = false;
+
+        // Luo tyylikäs SVG-varakuva pelaajan nimikirjaimilla ja jääkiekkomotiivilla, jos virallinen kuva ei lataudu
+        function createFallbackAvatar(playerName) {
+            const parts = playerName.trim().split(' ');
+            const initials = parts.length > 1
+                ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+                : playerName.slice(0, 2).toUpperCase();
+
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="248" height="184" viewBox="0 0 248 184">
+                <defs>
+                    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#165e6c"/>
+                        <stop offset="100%" stop-color="#0b3944"/>
+                    </linearGradient>
+                </defs>
+                <rect width="248" height="184" fill="url(#g)"/>
+                <circle cx="124" cy="92" r="56" fill="rgba(255,255,255,0.08)" stroke="rgba(214,104,133,0.7)" stroke-width="3"/>
+                <text x="124" y="106" font-family="Montserrat, Arial, sans-serif" font-size="38" font-weight="800" fill="#f7e06d" text-anchor="middle">${initials}</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+        }
+
+        // Lataa pelaajan kuva luotettavalla varakuvalla
+        function setPlayerImage(imgElement, bgElement, player) {
+            const fallbackUrl = createFallbackAvatar(player.name);
+            imgElement.onerror = function() {
+                this.onerror = null;
+                this.src = fallbackUrl;
+                if (bgElement) {
+                    bgElement.src = `https://flagcdn.com/w640/${player.code}.png`;
+                }
+            };
+            imgElement.src = player.img;
+            if (bgElement) {
+                bgElement.onerror = function() {
+                    this.onerror = null;
+                    this.src = `https://flagcdn.com/w640/${player.code}.png`;
+                };
+                bgElement.src = player.img;
+            }
+        }
+
+        function formatNumber(num) {
+            return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        }
+
+        function shuffle(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function getNextPlayer(excludeName) {
+            if (deck.length === 0) {
+                deck = shuffle(players);
+            }
+            let next = deck.pop();
+            if (next.name === excludeName) {
+                if (deck.length === 0) deck = shuffle(players);
+                next = deck.pop();
+            }
+            return next;
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('score-display').textContent = `Pisteet: ${score}`;
+            document.getElementById('high-score-display').textContent = `Ennätys: ${highScore}`;
+        }
+
+        function renderRound() {
+            const leftFlagUrl = `https://flagcdn.com/w320/${leftPlayer.code}.png`;
+            const rightFlagUrl = `https://flagcdn.com/w320/${rightPlayer.code}.png`;
+
+            const leftPortrait = document.getElementById('left-portrait');
+            const leftBg = document.getElementById('left-bg-flag');
+            setPlayerImage(leftPortrait, leftBg, leftPlayer);
+            leftPortrait.alt = leftPlayer.name;
+
+            document.getElementById('left-flag').src = leftFlagUrl;
+            document.getElementById('left-country').textContent = leftPlayer.country;
+            document.getElementById('left-name').textContent = leftPlayer.name;
+            document.getElementById('left-area').textContent = formatNumber(leftPlayer.pts);
+
+            const rightPortrait = document.getElementById('right-portrait');
+            const rightBg = document.getElementById('right-bg-flag');
+            setPlayerImage(rightPortrait, rightBg, rightPlayer);
+            rightPortrait.alt = rightPlayer.name;
+
+            document.getElementById('right-flag').src = rightFlagUrl;
+            document.getElementById('right-country').textContent = rightPlayer.country;
+            document.getElementById('right-name').textContent = rightPlayer.name;
+            document.getElementById('comparison-caption').textContent = `kuin pelaajalla ${leftPlayer.name}`;
+
+            document.getElementById('controls-box').style.display = 'flex';
+            document.getElementById('revealed-box').classList.remove('visible');
+            document.getElementById('btn-higher').disabled = false;
+            document.getElementById('btn-lower').disabled = false;
+
+            const vsBadge = document.getElementById('vs-badge');
+            vsBadge.textContent = 'VS';
+            vsBadge.className = 'vs-badge';
+        }
+
+        function animateValue(element, start, end, duration, callback) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const current = easeOut * (end - start) + start;
+                element.textContent = formatNumber(Math.floor(current));
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                } else {
+                    element.textContent = formatNumber(end);
+                    if (callback) callback();
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function makeGuess(choice) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            document.getElementById('btn-higher').disabled = true;
+            document.getElementById('btn-lower').disabled = true;
+            document.getElementById('controls-box').style.display = 'none';
+
+            const revealedBox = document.getElementById('revealed-box');
+            const rightAreaEl = document.getElementById('right-area');
+            revealedBox.classList.add('visible');
+
+            const isCorrect =
+                (choice === 'higher' && rightPlayer.pts >= leftPlayer.pts) ||
+                (choice === 'lower' && rightPlayer.pts <= leftPlayer.pts);
+
+            animateValue(rightAreaEl, 0, rightPlayer.pts, 900, () => {
+                const vsBadge = document.getElementById('vs-badge');
+
+                if (isCorrect) {
+                    vsBadge.textContent = '✓';
+                    vsBadge.classList.add('correct');
+                    score++;
+                    if (score > highScore) {
+                        highScore = score;
+                        localStorage.setItem('nhlPisteetHighScore', highScore.toString());
+                    }
+                    updateScoreDisplay();
+
+                    setTimeout(() => {
+                        leftPlayer = rightPlayer;
+                        rightPlayer = getNextPlayer(leftPlayer.name);
+                        isAnimating = false;
+                        renderRound();
+                    }, 1100);
+                } else {
+                    vsBadge.textContent = '✕';
+                    vsBadge.classList.add('wrong');
+
+                    setTimeout(() => {
+                        showGameOver();
+                        isAnimating = false;
+                    }, 1100);
+                }
+            });
+        }
+
+        function showGameOver() {
+            const diffText = rightPlayer.pts > leftPlayer.pts ? "enemmän" : "vähemmän";
+            document.getElementById('gameover-fact').textContent =
+                `Pelaajalla ${rightPlayer.name} (${formatNumber(rightPlayer.pts)} pistettä) on ${diffText} urapisteitä NHL:ssä kuin pelaajalla ${leftPlayer.name} (${formatNumber(leftPlayer.pts)} pistettä).`;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-highscore').textContent = highScore;
+            document.getElementById('gameover-overlay').classList.add('active');
+        }
+
+        function startNewGame() {
+            document.getElementById('gameover-overlay').classList.remove('active');
+            score = 0;
+            updateScoreDisplay();
+            deck = shuffle(players);
+            leftPlayer = deck.pop();
+            rightPlayer = getNextPlayer(leftPlayer.name);
+            renderRound();
+        }
+
+        startNewGame();
+    </script>
+</body>
+</html>
