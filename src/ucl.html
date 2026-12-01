@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mestarien liigan ottelut – Suurempi vai pienempi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: linear-gradient(180deg, #0b4858 0%, #165e6c 55%, #376661 85%, #625d49 100%);
+            color: #ffffff;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Yläpalkki kuten kategoriavalikossa */
+        .top-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .game-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            pointer-events: auto;
+        }
+
+        /* Pinkki painike kategoriavalikon tyylillä (#d66885) */
+        .back-btn {
+            background-color: #d66885;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s ease, background-color 0.2s ease;
+            pointer-events: auto;
+        }
+
+        .back-btn:hover {
+            background-color: #e37995;
+            transform: translateY(-1px);
+        }
+
+        .back-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Jaettu pelinäkymä */
+        .game-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        .panel {
+            flex: 1;
+            height: 100%;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px 30px;
+            overflow: hidden;
+        }
+
+        /* Taustalla himmennetty valtion lippu + teeman mukainen liukuväri */
+        .panel-bg-flag {
+            position: absolute;
+            inset: -15%;
+            width: 130%;
+            height: 130%;
+            object-fit: cover;
+            filter: blur(22px) brightness(0.45) saturate(1.15);
+            opacity: 0.45;
+            z-index: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                180deg,
+                rgba(11, 72, 88, 0.72) 0%,
+                rgba(22, 94, 108, 0.65) 55%,
+                rgba(55, 102, 97, 0.78) 85%,
+                rgba(98, 93, 73, 0.88) 100%
+            );
+            z-index: 1;
+        }
+
+        .panel-left {
+            border-right: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .panel-content {
+            position: relative;
+            z-index: 2;
+            max-width: 500px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        
+        .player-portrait {
+            width: 112px;
+            height: 112px;
+            border-radius: 16px;
+            object-fit: contain;
+            padding: 10px;
+            margin-bottom: 12px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background-color: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(6px);
+        }
+
+        
+            .player-portrait {
+                width: 76px;
+                height: 76px;
+                padding: 7px;
+                margin-bottom: 6px;
+            }
+
+            .flag-badge {
+            width: 84px;
+            height: 56px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin-bottom: 14px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .country-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: rgba(255, 255, 255, 0.78);
+            margin-bottom: 6px;
+        }
+
+        .country-name {
+            font-size: clamp(1.85rem, 3.3vw, 3.1rem);
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 10px;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+        }
+
+        .subtitle-text {
+            font-size: 1rem;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.92);
+            margin-bottom: 10px;
+        }
+
+        .area-value {
+            font-size: clamp(2.3rem, 4vw, 3.6rem);
+            font-weight: 800;
+            color: #f7e06d;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+            margin: 6px 0;
+            letter-spacing: -0.5px;
+        }
+
+        .unit-text {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.88);
+        }
+
+        /* Suurempi / Pienempi -painikkeet kategoriavalikon pinkillä värillä (#d66885) */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin: 12px 0 16px;
+            width: 220px;
+        }
+
+        .guess-btn {
+            background-color: #d66885;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 13px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32);
+            transition: all 0.18s ease;
+        }
+
+        .guess-btn:hover:not(:disabled) {
+            background-color: #e37995;
+            border-color: #ffffff;
+            transform: scale(1.04);
+            box-shadow: 0 8px 22px rgba(214, 104, 133, 0.45);
+        }
+
+        .guess-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .guess-btn:disabled {
+            opacity: 0.65;
+            cursor: default;
+        }
+
+        .arrow-icon {
+            font-size: 0.8rem;
+        }
+
+        .comparison-caption {
+            font-size: 0.92rem;
+            color: rgba(255, 255, 255, 0.92);
+            max-width: 360px;
+            line-height: 1.4;
+        }
+
+        /* Keskellä oleva VS-ympyrä */
+        .vs-badge {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background-color: #d66885;
+            color: #161616;
+            font-size: 1.35rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+            transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease;
+        }
+
+        .vs-badge.correct {
+            background-color: #2ecc71;
+            color: #ffffff;
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        .vs-badge.wrong {
+            background-color: #e74c3c;
+            color: #ffffff;
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+
+        /* Alareunan pistelaskurit */
+        .bottom-hud {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 25;
+            pointer-events: none;
+            font-size: 1.05rem;
+            font-weight: 700;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+        }
+
+        .revealed-box {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            margin: 6px 0;
+        }
+
+        .revealed-box.visible {
+            display: flex;
+        }
+
+        /* Game Over -näkymä */
+        .gameover-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 52, 64, 0.9);
+            backdrop-filter: blur(8px);
+            z-index: 50;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            animation: fadeIn 0.35s ease forwards;
+        }
+
+        .gameover-overlay.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .gameover-card {
+            background: linear-gradient(160deg, #135363 0%, #0d3a46 100%);
+            border: 2px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 40px 36px;
+            max-width: 450px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .gameover-title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #d66885;
+            margin-bottom: 10px;
+        }
+
+        .gameover-fact {
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .score-summary {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 28px;
+        }
+
+        .score-stat span {
+            display: block;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.75);
+            margin-bottom: 4px;
+        }
+
+        .score-stat strong {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #f7e06d;
+        }
+
+        .gameover-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .play-again-btn {
+            background-color: #d66885;
+            color: #ffffff;
+            border: none;
+            border-radius: 50px;
+            padding: 14px 28px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+            transition: transform 0.15s ease, background-color 0.2s ease;
+        }
+
+        .play-again-btn:hover {
+            background-color: #e37995;
+            transform: scale(1.03);
+        }
+
+        .menu-link-btn {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 50px;
+            padding: 12px 24px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .menu-link-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+
+        /* Responsiivisuus mobiililaitteille */
+        @media (max-width: 768px) {
+            .game-container {
+                flex-direction: column;
+            }
+            .panel-left {
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+            }
+            .panel {
+                padding: 20px 16px;
+            }
+            
+        .player-portrait {
+            width: 112px;
+            height: 112px;
+            border-radius: 16px;
+            object-fit: contain;
+            padding: 10px;
+            margin-bottom: 12px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            background-color: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(6px);
+        }
+
+        .flag-badge {
+                width: 56px;
+                height: 38px;
+                margin-bottom: 6px;
+            }
+            .country-name {
+                font-size: 1.55rem;
+                margin-bottom: 4px;
+            }
+            .area-value {
+                font-size: 1.85rem;
+            }
+            .controls {
+                flex-direction: row;
+                width: auto;
+                gap: 10px;
+            }
+            .guess-btn {
+                padding: 10px 18px;
+                font-size: 0.9rem;
+            }
+            .vs-badge {
+                width: 52px;
+                height: 52px;
+                font-size: 1.05rem;
+            }
+            .top-bar {
+                padding: 12px 16px;
+            }
+            .game-title {
+                font-size: 0.95rem;
+            }
+            .back-btn {
+                padding: 7px 12px;
+                font-size: 0.78rem;
+            }
+            .bottom-hud {
+                padding: 10px 16px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Yläpalkki -->
+    <header class="top-bar">
+        <div class="game-title">Suurempi vai pienempi – Mestarien liigan ottelut</div>
+        <a href="lower-higher.html" class="back-btn">← Takaisin etusivulle</a>
+    </header>
+
+    <!-- Pelialue -->
+    <main class="game-container">
+        <!-- Vasen metropoli -->
+        <section class="panel panel-left" id="left-panel">
+            <img id="left-bg-flag" class="panel-bg-flag" src="" alt="">
+            <div class="panel-content">
+                <img id="left-portrait" class="player-portrait" src="" alt="Seuran logo">
+                <img id="left-flag" class="flag-badge" src="" alt="Lippu">
+                <div class="country-label" id="left-country">Espanja</div>
+                <h1 class="country-name" id="left-name">Real Madrid</h1>
+                <p class="subtitle-text">kokonaisottelut Mestarien liigassa</p>
+                <div class="area-value" id="left-area">511</div>
+                <p class="unit-text">ottelua</p>
+            </div>
+        </section>
+
+        <!-- Keskellä VS-ympyrä -->
+        <div class="vs-badge" id="vs-badge">VS</div>
+
+        <!-- Oikea metropoli -->
+        <section class="panel panel-right" id="right-panel">
+            <img id="right-bg-flag" class="panel-bg-flag" src="" alt="">
+            <div class="panel-content">
+                <img id="right-portrait" class="player-portrait" src="" alt="Seuran logo">
+                <img id="right-flag" class="flag-badge" src="" alt="Lippu">
+                <div class="country-label" id="right-country">Saksa</div>
+                <h2 class="country-name" id="right-name">Bayern München</h2>
+                <p class="subtitle-text">kokonaisottelut Mestarien liigassa</p>
+
+                <!-- Arvauspainikkeet -->
+                <div class="controls" id="controls-box">
+                    <button class="guess-btn" id="btn-higher" onclick="makeGuess('higher')">
+                        Suurempi <span class="arrow-icon">▲</span>
+                    </button>
+                    <button class="guess-btn" id="btn-lower" onclick="makeGuess('lower')">
+                        Pienempi <span class="arrow-icon">▼</span>
+                    </button>
+                </div>
+
+                <!-- Paljastettu asukasluku -->
+                <div class="revealed-box" id="revealed-box">
+                    <div class="area-value" id="right-area">0</div>
+                    <p class="unit-text">ottelua</p>
+                </div>
+
+                <p class="comparison-caption" id="comparison-caption">
+                    kuin seuralla Real Madrid
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Alareunan pistenäyttö -->
+    <footer class="bottom-hud">
+        <div id="high-score-display">Ennätys: 0</div>
+        <div id="score-display">Pisteet: 0</div>
+    </footer>
+
+    <!-- Game Over -ikkuna -->
+    <div class="gameover-overlay" id="gameover-overlay">
+        <div class="gameover-card">
+            <h2 class="gameover-title">Väärä arvaus!</h2>
+            <p class="gameover-fact" id="gameover-fact"></p>
+            <div class="score-summary">
+                <div class="score-stat">
+                    <span>Pisteet</span>
+                    <strong id="final-score">0</strong>
+                </div>
+                <div class="score-stat">
+                    <span>Ennätys</span>
+                    <strong id="final-highscore">0</strong>
+                </div>
+            </div>
+            <div class="gameover-actions">
+                <button class="play-again-btn" onclick="startNewGame()">Pelaa uudelleen</button>
+                <a href="lower-higher.html" class="menu-link-btn">← Takaisin pelikategorioihin</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const clubs = [
+            {
+                        "name": "Real Madrid",
+                        "country": "Espanja",
+                        "code": "es",
+                        "matches": 511,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg"
+            },
+            {
+                        "name": "Bayern München",
+                        "country": "Saksa",
+                        "code": "de",
+                        "matches": 414,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/1/1b/FC_Bayern_M%C3%BCnchen_logo_%282017%29.svg"
+            },
+            {
+                        "name": "FC Barcelona",
+                        "country": "Espanja",
+                        "code": "es",
+                        "matches": 369,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg"
+            },
+            {
+                        "name": "Juventus",
+                        "country": "Italia",
+                        "code": "it",
+                        "matches": 319,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Juventus_FC_2017_icon_%28black%29.svg"
+            },
+            {
+                        "name": "Benfica",
+                        "country": "Portugali",
+                        "code": "pt",
+                        "matches": 313,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/a/a2/SL_Benfica_logo.svg"
+            },
+            {
+                        "name": "AC Milan",
+                        "country": "Italia",
+                        "code": "it",
+                        "matches": 283,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Logo_of_AC_Milan.svg"
+            },
+            {
+                        "name": "FC Porto",
+                        "country": "Portugali",
+                        "code": "pt",
+                        "matches": 277,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/f/f1/FC_Porto.svg"
+            },
+            {
+                        "name": "Liverpool",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 265,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg"
+            },
+            {
+                        "name": "Dynamo Kiova",
+                        "country": "Ukraina",
+                        "code": "ua",
+                        "matches": 262,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/d/df/FC_Dynamo_Kyiv_logo.svg"
+            },
+            {
+                        "name": "Manchester United",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 259,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/7/7a/Manchester_United_FC_crest.svg"
+            },
+            {
+                        "name": "Ajax",
+                        "country": "Alankomaat",
+                        "code": "nl",
+                        "matches": 255,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/7/79/Ajax_Amsterdam.svg"
+            },
+            {
+                        "name": "Arsenal",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 233,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg"
+            },
+            {
+                        "name": "Celtic",
+                        "country": "Skotlanti",
+                        "code": "gb-sct",
+                        "matches": 230,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/3/35/Celtic_FC.svg"
+            },
+            {
+                        "name": "Inter Milan",
+                        "country": "Italia",
+                        "code": "it",
+                        "matches": 227,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/0/05/FC_Internazionale_Milano_2021.svg"
+            },
+            {
+                        "name": "Chelsea",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 209,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/c/cc/Chelsea_FC.svg"
+            },
+            {
+                        "name": "PSV Eindhoven",
+                        "country": "Alankomaat",
+                        "code": "nl",
+                        "matches": 209,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/0/05/PSV_Eindhoven.svg"
+            },
+            {
+                        "name": "Anderlecht",
+                        "country": "Belgia",
+                        "code": "be",
+                        "matches": 200,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/7/71/RSC_Anderlecht_crest.svg"
+            },
+            {
+                        "name": "Borussia Dortmund",
+                        "country": "Saksa",
+                        "code": "de",
+                        "matches": 199,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/6/67/Borussia_Dortmund_logo.svg"
+            },
+            {
+                        "name": "Olympiakos",
+                        "country": "Kreikka",
+                        "code": "gr",
+                        "matches": 194,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/a/a2/Olympiacos_FC_crest.svg"
+            },
+            {
+                        "name": "Atlético Madrid",
+                        "country": "Espanja",
+                        "code": "es",
+                        "matches": 184,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/f/f9/Atletico_Madrid_Logo_2024.svg"
+            },
+            {
+                        "name": "Rangers",
+                        "country": "Skotlanti",
+                        "code": "gb-sct",
+                        "matches": 181,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/4/43/Rangers_FC.svg"
+            },
+            {
+                        "name": "Galatasaray",
+                        "country": "Turkki",
+                        "code": "tr",
+                        "matches": 173,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Galatasaray_Sports_Club_Logo.png"
+            },
+            {
+                        "name": "Paris Saint-Germain",
+                        "country": "Ranska",
+                        "code": "fr",
+                        "matches": 172,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/a/a7/Paris_Saint-Germain_F.C..svg"
+            },
+            {
+                        "name": "Šah’tar Donetsk",
+                        "country": "Ukraina",
+                        "code": "ua",
+                        "matches": 170,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/a/a1/FC_Shakhtar_Donetsk.svg"
+            },
+            {
+                        "name": "Red Star Belgrad",
+                        "country": "Serbia",
+                        "code": "rs",
+                        "matches": 165,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/0/07/Grb-fk-crvena-zvezda.svg"
+            },
+            {
+                        "name": "Dinamo Zagreb",
+                        "country": "Kroatia",
+                        "code": "hr",
+                        "matches": 164,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/2/23/NK_Dinamo_Zagreb.svg"
+            },
+            {
+                        "name": "Panathinaikos",
+                        "country": "Kreikka",
+                        "code": "gr",
+                        "matches": 161,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/8/84/Panathinaikos_F.C._logo.svg"
+            },
+            {
+                        "name": "Sparta Praha",
+                        "country": "Tšekki",
+                        "code": "cz",
+                        "matches": 156,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/4/43/AC_Sparta_Praha_logo.svg"
+            },
+            {
+                        "name": "Lyon",
+                        "country": "Ranska",
+                        "code": "fr",
+                        "matches": 148,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/c/c6/Olympique_Lyonnais.svg"
+            },
+            {
+                        "name": "Steaua Bukarest",
+                        "country": "Romania",
+                        "code": "ro",
+                        "matches": 145,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/a/a6/FCSB_logo.svg"
+            },
+            {
+                        "name": "Manchester City",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 143,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg"
+            },
+            {
+                        "name": "Rosenborg",
+                        "country": "Norja",
+                        "code": "no",
+                        "matches": 142,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/b/b5/Rosenborg_BK.svg"
+            },
+            {
+                        "name": "Club Brugge",
+                        "country": "Belgia",
+                        "code": "be",
+                        "matches": 135,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/d/d0/Club_Brugge_KV_logo.svg"
+            },
+            {
+                        "name": "Valencia",
+                        "country": "Espanja",
+                        "code": "es",
+                        "matches": 128,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/c/ce/Valenciacf.svg"
+            },
+            {
+                        "name": "Fenerbahçe",
+                        "country": "Turkki",
+                        "code": "tr",
+                        "matches": 127,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/3/39/Fenerbah%C3%A7e.svg"
+            },
+            {
+                        "name": "CSKA Moskova",
+                        "country": "Venäjä",
+                        "code": "ru",
+                        "matches": 124,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/2/26/PFC_CSKA_Moscow.svg"
+            },
+            {
+                        "name": "Spartak Moskova",
+                        "country": "Venäjä",
+                        "code": "ru",
+                        "matches": 124,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/9/93/FC_Spartak_Moscow_Logo.svg"
+            },
+            {
+                        "name": "FC Kööpenhamina",
+                        "country": "Tanska",
+                        "code": "dk",
+                        "matches": 122,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/9/93/FC_K%C3%B8benhavn.svg"
+            },
+            {
+                        "name": "Marseille",
+                        "country": "Ranska",
+                        "code": "fr",
+                        "matches": 122,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/d/d8/Olympique_Marseille_logo.svg"
+            },
+            {
+                        "name": "FC Basel",
+                        "country": "Sveitsi",
+                        "code": "ch",
+                        "matches": 120,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/1/12/FC_Basel_logo.svg"
+            },
+            {
+                        "name": "AS Roma",
+                        "country": "Italia",
+                        "code": "it",
+                        "matches": 115,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/f/f7/AS_Roma_logo_%282017%29.svg"
+            },
+            {
+                        "name": "Sporting CP",
+                        "country": "Portugali",
+                        "code": "pt",
+                        "matches": 114,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/e/e1/Sporting_Clube_de_Portugal_%28Logo%29.svg"
+            },
+            {
+                        "name": "Bayer Leverkusen",
+                        "country": "Saksa",
+                        "code": "de",
+                        "matches": 114,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/5/59/Bayer_04_Leverkusen_logo.svg"
+            },
+            {
+                        "name": "AS Monaco",
+                        "country": "Ranska",
+                        "code": "fr",
+                        "matches": 113,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/b/ba/AS_Monaco_FC.svg"
+            },
+            {
+                        "name": "Red Bull Salzburg",
+                        "country": "Itävalta",
+                        "code": "at",
+                        "matches": 112,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/7/77/FC_Red_Bull_Salzburg_logo.svg"
+            },
+            {
+                        "name": "Beşiktaş",
+                        "country": "Turkki",
+                        "code": "tr",
+                        "matches": 109,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/d/da/BesiktasJK-Logo.svg"
+            },
+            {
+                        "name": "Partizan Belgrad",
+                        "country": "Serbia",
+                        "code": "rs",
+                        "matches": 105,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/7/7d/FK_Partizan_Belgrade.svg"
+            },
+            {
+                        "name": "Feyenoord",
+                        "country": "Alankomaat",
+                        "code": "nl",
+                        "matches": 105,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/e/e3/Feyenoord_logo.svg"
+            },
+            {
+                        "name": "Slavia Praha",
+                        "country": "Tšekki",
+                        "code": "cz",
+                        "matches": 102,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/2/22/SK_Slavia_Praha_logo.svg"
+            },
+            {
+                        "name": "BATE Borisov",
+                        "country": "Valko-Venäjä",
+                        "code": "by",
+                        "matches": 102,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/4/4b/FC_BATE_Borisov.svg"
+            },
+            {
+                        "name": "Malmö FF",
+                        "country": "Ruotsi",
+                        "code": "se",
+                        "matches": 99,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/e/ef/Malmo_FF_logo.svg"
+            },
+            {
+                        "name": "Sevilla",
+                        "country": "Espanja",
+                        "code": "es",
+                        "matches": 92,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/3/3b/Sevilla_FC_logo.svg"
+            },
+            {
+                        "name": "Napoli",
+                        "country": "Italia",
+                        "code": "it",
+                        "matches": 90,
+                        "img": "https://upload.wikimedia.org/wikipedia/commons/2/2d/SSC_Neapel.svg"
+            },
+            {
+                        "name": "HJK Helsinki",
+                        "country": "Suomi",
+                        "code": "fi",
+                        "matches": 83,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/3/3e/HJK_Helsinki_logo.svg"
+            },
+            {
+                        "name": "Tottenham Hotspur",
+                        "country": "Englanti",
+                        "code": "gb-eng",
+                        "matches": 75,
+                        "img": "https://upload.wikimedia.org/wikipedia/en/b/b4/Tottenham_Hotspur.svg"
+            }
+];
+
+        let deck = [];
+        let leftClub = null;
+        let rightClub = null;
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('uclOttelutHighScore') || '0', 10);
+        let isAnimating = false;
+
+        function formatNumber(num) {
+            return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+        }
+
+        function shuffle(array) {
+            const copy = [...array];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function getNextClub(excludeName) {
+            if (deck.length === 0) {
+                deck = shuffle(clubs);
+            }
+            let next = deck.pop();
+            if (next.name === excludeName) {
+                if (deck.length === 0) deck = shuffle(clubs);
+                next = deck.pop();
+            }
+            return next;
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('score-display').textContent = `Pisteet: ${score}`;
+            document.getElementById('high-score-display').textContent = `Ennätys: ${highScore}`;
+        }
+
+        function renderRound() {
+            const leftFlagUrl = `https://flagcdn.com/w320/${leftClub.code}.png`;
+            const rightFlagUrl = `https://flagcdn.com/w320/${rightClub.code}.png`;
+
+            document.getElementById('left-bg-flag').src = leftClub.img;
+            document.getElementById('left-portrait').src = leftClub.img;
+            document.getElementById('left-portrait').alt = leftClub.name;
+            document.getElementById('left-flag').src = leftFlagUrl;
+            document.getElementById('left-country').textContent = leftClub.country;
+            document.getElementById('left-name').textContent = leftClub.name;
+            document.getElementById('left-area').textContent = formatNumber(leftClub.matches);
+
+            document.getElementById('right-bg-flag').src = rightClub.img;
+            document.getElementById('right-portrait').src = rightClub.img;
+            document.getElementById('right-portrait').alt = rightClub.name;
+            document.getElementById('right-flag').src = rightFlagUrl;
+            document.getElementById('right-country').textContent = rightClub.country;
+            document.getElementById('right-name').textContent = rightClub.name;
+            document.getElementById('comparison-caption').textContent = `kuin seuralla ${leftClub.name}`;
+
+            document.getElementById('controls-box').style.display = 'flex';
+            document.getElementById('revealed-box').classList.remove('visible');
+            document.getElementById('btn-higher').disabled = false;
+            document.getElementById('btn-lower').disabled = false;
+
+            const vsBadge = document.getElementById('vs-badge');
+            vsBadge.textContent = 'VS';
+            vsBadge.className = 'vs-badge';
+        }
+
+        function animateValue(element, start, end, duration, callback) {
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                const current = easeOut * (end - start) + start;
+                element.textContent = formatNumber(Math.floor(current));
+                if (progress < 1) {
+                    window.requestAnimationFrame(step);
+                } else {
+                    element.textContent = formatNumber(end);
+                    if (callback) callback();
+                }
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        function makeGuess(choice) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            document.getElementById('btn-higher').disabled = true;
+            document.getElementById('btn-lower').disabled = true;
+            document.getElementById('controls-box').style.display = 'none';
+
+            const revealedBox = document.getElementById('revealed-box');
+            const rightAreaEl = document.getElementById('right-area');
+            revealedBox.classList.add('visible');
+
+            const isCorrect =
+                (choice === 'higher' && rightClub.matches >= leftClub.matches) ||
+                (choice === 'lower' && rightClub.matches <= leftClub.matches);
+
+            animateValue(rightAreaEl, 0, rightClub.matches, 900, () => {
+                const vsBadge = document.getElementById('vs-badge');
+
+                if (isCorrect) {
+                    vsBadge.textContent = '✓';
+                    vsBadge.classList.add('correct');
+                    score++;
+                    if (score > highScore) {
+                        highScore = score;
+                        localStorage.setItem('uclOttelutHighScore', highScore.toString());
+                    }
+                    updateScoreDisplay();
+
+                    setTimeout(() => {
+                        leftClub = rightClub;
+                        rightClub = getNextClub(leftClub.name);
+                        isAnimating = false;
+                        renderRound();
+                    }, 1100);
+                } else {
+                    vsBadge.textContent = '✕';
+                    vsBadge.classList.add('wrong');
+
+                    setTimeout(() => {
+                        showGameOver();
+                        isAnimating = false;
+                    }, 1100);
+                }
+            });
+        }
+
+        function showGameOver() {
+            const diffText = rightClub.matches > leftClub.matches ? "enemmän" : "vähemmän";
+            document.getElementById('gameover-fact').textContent =
+                `Seuralla ${rightClub.name} (${formatNumber(rightClub.matches)} ottelua) on ${diffText} Mestarien liigan otteluita kuin seuralla ${leftClub.name} (${formatNumber(leftClub.matches)} ottelua).`;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-highscore').textContent = highScore;
+            document.getElementById('gameover-overlay').classList.add('active');
+        }
+
+        function startNewGame() {
+            document.getElementById('gameover-overlay').classList.remove('active');
+            score = 0;
+            updateScoreDisplay();
+            deck = shuffle(clubs);
+            leftClub = deck.pop();
+            rightClub = getNextClub(leftClub.name);
+            renderRound();
+        }
+
+        startNewGame();
+    </script>
+</body>
+</html>
